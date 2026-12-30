@@ -1,5 +1,5 @@
 {
-  "name": "Disk Center",
+  "name": "Disk center",
   "description": "Drive health, SMART attributes, temperatures, partitions and a CrystalDiskMark-style file benchmark.",
   "tab_name": "Disks",
   "tab_keywords": "disk drive ssd hdd nvme smart temperature health benchmark crystaldiskmark storage",

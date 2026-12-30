@@ -1051,7 +1051,7 @@ SettingsTab {
                 iconFontSize: root.s(14)
                 textFontSize: root.s(12)
                 accentColor: root.benchRunning ? ThemeBackend.red : ThemeBackend.mauve
-                textColor: root.benchRunning || ThemeBackend.liquidGlass ? ThemeBackend.text : ThemeBackend.crust
+                textColor: ThemeBackend.liquidGlass ? ThemeBackend.text : ThemeBackend.crust
                 onClicked: {
                     if (root.benchRunning) {
                         if (root.main) root.main.cancelBenchmark();

@@ -539,7 +539,10 @@ def parse_smartctl_json(data):
         for value in nvme.get("temperature_sensors") or []:
             try:
                 if value and value > 0:
-                    sensors.append(round(float(value) - 273.15, 1))
+                    temp = float(value)
+                    if temp > 200:
+                        temp -= 273.15
+                    sensors.append(round(temp, 1))
             except Exception:
                 continue
         return {
@@ -830,8 +833,6 @@ def launch_terminal_command(command):
 
 
 def udisks_available():
-    if shutil.which("udisksctl"):
-        return True
     if not shutil.which("busctl"):
         return False
     code, out, err = run_cmd([
@@ -946,7 +947,7 @@ def benchmark_write_progress(paths, state):
 
 
 def open_direct_file(path, size):
-    flags = os.O_RDWR | os.O_CREAT | os.O_TRUNC
+    flags = os.O_RDWR | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
     direct_flag = getattr(os, "O_DIRECT", 0)
     direct = False
     fd = None
@@ -1126,7 +1127,7 @@ def cmd_benchmark(paths, args):
         pass
     temp_path = os.path.join(target_dir, BENCH_TMP_NAME)
     try:
-        if os.path.exists(temp_path):
+        if os.path.lexists(temp_path):
             os.unlink(temp_path)
     except OSError:
         pass
@@ -1303,7 +1304,7 @@ def cmd_benchmark(paths, args):
             except Exception:
                 pass
         try:
-            if os.path.exists(temp_path):
+            if os.path.lexists(temp_path):
                 os.unlink(temp_path)
         except Exception:
             pass

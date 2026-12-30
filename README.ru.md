@@ -91,7 +91,7 @@ Disk Center — плагин мониторинга накопителей дл�
 
 ## Требования
 
-- Serpantinum **2.8.1** или новее.
+- Serpantinum **2.8.3** или новее.
 - `python3` (только стандартная библиотека) — обязателен для helper.
 - `udisks2` (команда `busctl`) — рекомендуется; даёт SMART NVMe и ATA без
   root через системный D-Bus `org.freedesktop.UDisks2`.

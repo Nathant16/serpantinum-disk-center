@@ -22,6 +22,7 @@ PluginMain {
     property bool installingDependency: false
     property bool benchRunning: false
     property bool benchCancelling: false
+    property var benchJob: null
     property var benchState: ({})
     property var lastBench: null
     property bool lastBenchCancelled: false
@@ -164,55 +165,100 @@ PluginMain {
             "speed_mbps": 0,
             "results": {}
         };
-        root.helper([
+        let argv = root.baseArgs().concat([
             "benchmark",
             "--dir", String(dir || ""),
             "--target-id", String(targetId || ""),
             "--size-mib", String(Number(sizeMib) || 256),
             "--passes", String(Number(passes) || 3)
-        ], function(data) {
+        ]);
+        // The benchmark is a tracked plugin.run job: revoking exec stops the
+        // helper automatically and signals it to remove the temporary file.
+        let job = root.plugin.run(argv, {
+            "onExit": function(code, out, err) {
+                root.benchJob = null;
+                let data = null;
+                try {
+                    data = JSON.parse(String(out || "").trim());
+                } catch (e) {
+                    data = null;
+                }
+                if (!data || typeof data !== "object") {
+                    if (!root.canExec) {
+                        data = { "ok": true, "cancelled": true };
+                    } else {
+                        let detail = String(err || "").trim();
+                        if (detail === "") detail = "The helper exited with code " + code;
+                        data = { "ok": false, "code": "helper_failed", "error": detail };
+                    }
+                }
+                root.benchRunning = false;
+                root.benchCancelling = false;
+                if (data && data.ok === true) {
+                    if (data.cancelled === true) {
+                        root.lastBenchCancelled = true;
+                        root.benchState = Object.assign({}, root.benchState, {
+                            "running": false, "phase": "cancelled", "cancelled": true
+                        });
+                    } else {
+                        root.lastBench = data;
+                        root.benchState = Object.assign({}, root.benchState, {
+                            "running": false, "phase": "done", "results": data.results || {},
+                            "progress": 1, "overall_progress": 1, "direct": data.direct === true,
+                            "elapsed_ms": data.elapsed_ms || 0
+                        });
+                    }
+                    root.refresh();
+                } else {
+                    let codeName = data && data.code ? String(data.code) : "benchmark_failed";
+                    let detail = data && data.error ? String(data.error) : "";
+                    if (codeName === "cancelled" || codeName === "benchmark_cancelled") {
+                        root.lastBenchCancelled = true;
+                        root.benchState = Object.assign({}, root.benchState, {
+                            "running": false, "phase": "cancelled", "cancelled": true
+                        });
+                    } else {
+                        root.lastBenchError = codeName;
+                        root.lastBenchErrorDetail = detail;
+                        root.setErrorFrom(data || { "code": "benchmark_failed", "error": "" });
+                        root.benchState = Object.assign({}, root.benchState, {
+                            "running": false, "phase": "error", "error": detail, "code": codeName
+                        });
+                    }
+                    root.refresh();
+                }
+                if (cb) cb(data || { "ok": false, "code": "benchmark_failed", "error": "" });
+            }
+        });
+        if (!job) {
             root.benchRunning = false;
             root.benchCancelling = false;
-            if (data && data.ok === true) {
-                if (data.cancelled === true) {
-                    root.lastBenchCancelled = true;
-                    root.benchState = Object.assign({}, root.benchState, {
-                        "running": false, "phase": "cancelled", "cancelled": true
-                    });
-                } else {
-                    root.lastBench = data;
-                    root.benchState = Object.assign({}, root.benchState, {
-                        "running": false, "phase": "done", "results": data.results || {},
-                        "progress": 1, "overall_progress": 1, "direct": data.direct === true,
-                        "elapsed_ms": data.elapsed_ms || 0
-                    });
-                }
-                root.refresh();
-            } else {
-                let code = data && data.code ? String(data.code) : "benchmark_failed";
-                let detail = data && data.error ? String(data.error) : "";
-                if (code === "cancelled" || code === "benchmark_cancelled") {
-                    root.lastBenchCancelled = true;
-                    root.benchState = Object.assign({}, root.benchState, {
-                        "running": false, "phase": "cancelled", "cancelled": true
-                    });
-                } else {
-                    root.lastBenchError = code;
-                    root.lastBenchErrorDetail = detail;
-                    root.setErrorFrom(data || { "code": "benchmark_failed", "error": "" });
-                    root.benchState = Object.assign({}, root.benchState, {
-                        "running": false, "phase": "error", "error": detail, "code": code
-                    });
-                }
-                root.refresh();
-            }
-            if (cb) cb(data || { "ok": false, "code": "benchmark_failed", "error": "" });
-        });
+            root.lastBenchError = "permission_exec";
+            root.lastBenchErrorDetail = "";
+            root.setErrorFrom({ "ok": false, "code": "permission_exec", "error": "" });
+            root.benchState = Object.assign({}, root.benchState, {
+                "running": false, "phase": "error", "error": "", "code": "permission_exec"
+            });
+            if (cb) cb({ "ok": false, "code": "permission_exec", "error": "" });
+            return;
+        }
+        root.benchJob = job;
     }
 
     function cancelBenchmark() {
         if (!root.benchRunning || root.benchCancelling) return;
         root.benchCancelling = true;
+        if (!root.canExec) {
+            if (root.benchJob && typeof root.benchJob.stop === "function") root.benchJob.stop();
+            root.benchJob = null;
+            root.benchRunning = false;
+            root.benchCancelling = false;
+            root.lastBenchCancelled = true;
+            root.benchState = Object.assign({}, root.benchState, {
+                "running": false, "phase": "cancelled", "cancelled": true
+            });
+            return;
+        }
         root.helper(["cancel-benchmark"], function(data) {
             if (!data || data.ok !== true) {
                 root.benchCancelling = false;

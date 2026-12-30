@@ -89,7 +89,7 @@ root.
 
 ## Requirements
 
-- Serpantinum **2.8.1** or newer.
+- Serpantinum **2.8.3** or newer.
 - `python3` (standard library only) — required by the helper.
 - `udisks2` (the `busctl` command) — recommended; provides NVMe and ATA SMART
   data without root through the system D-Bus `org.freedesktop.UDisks2`

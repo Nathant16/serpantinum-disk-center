@@ -134,7 +134,7 @@ GuideModal {
             color: ThemeBackend.text
             selectionColor: ThemeBackend.mauve
             selectedTextColor: ThemeBackend.crust
-            font.family: "monospace"
+            font.family: ThemeBackend.fontFamily
             font.pixelSize: modal.s(12)
         }
     }
